@@ -1,37 +1,35 @@
 import React from 'react';
+import { MaiLogo } from './IconComponents';
 
-interface FooterProps {
-  onShowTerms: () => void;
-  onShowPrivacy: () => void;
+interface Props {
+  onShowLegal: (type: 'terms' | 'privacy') => void;
   onShowFeedback: () => void;
 }
 
-const Footer: React.FC<FooterProps> = ({ onShowTerms, onShowPrivacy, onShowFeedback }) => {
+const Footer: React.FC<Props> = ({ onShowLegal, onShowFeedback }) => {
   return (
-    <footer className="bg-slate-50 border-t border-slate-200">
-      <div className="container mx-auto px-4 py-8">
-        <div className="flex flex-col md:flex-row justify-between items-center text-center md:text-left">
-          <div className="mb-4 md:mb-0">
-            <h3 className="text-lg font-bold text-slate-800">Momentum AI</h3>
-            <p className="text-sm text-slate-500 mt-1">Tu entrenador de running personal, potenciado por IA.</p>
+    <footer className="w-full py-6 mt-auto">
+      <div className="container mx-auto px-4 text-center">
+        <div className="bg-slate-100/50 backdrop-blur-sm rounded-2xl py-4 px-6 flex flex-col md:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-2">
+            <MaiLogo />
+            <p className="text-xs text-slate-600">
+              &copy; {new Date().getFullYear()} MAI: Momentum Athlete Intelligence.
+            </p>
           </div>
-          <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-6 text-sm">
-             <button onClick={onShowFeedback} className="text-slate-600 hover:text-blue-600 transition-colors">
-              Enviar Feedback
+          <div className="flex items-center gap-4">
+            <button onClick={onShowFeedback} className="text-xs text-slate-600 hover:text-amber-700 transition-colors">
+              Feedback
             </button>
-            <button onClick={onShowTerms} className="text-slate-600 hover:text-blue-600 transition-colors">
+            <span className="text-slate-400">|</span>
+            <button onClick={() => onShowLegal('terms')} className="text-xs text-slate-600 hover:text-amber-700 transition-colors">
               Términos de Servicio
             </button>
-            <button onClick={onShowPrivacy} className="text-slate-600 hover:text-blue-600 transition-colors">
+            <span className="text-slate-400">|</span>
+            <button onClick={() => onShowLegal('privacy')} className="text-xs text-slate-600 hover:text-amber-700 transition-colors">
               Política de Privacidad
             </button>
           </div>
-        </div>
-        <div className="mt-8 border-t border-slate-200 pt-6 text-center text-xs text-slate-400">
-          <p>&copy; {new Date().getFullYear()} Momentum AI. Todos los derechos reservados.</p>
-          <p className="mt-1">
-            Planes generados por IA. Consulta siempre a un profesional antes de empezar un nuevo programa de ejercicio.
-          </p>
         </div>
       </div>
     </footer>

@@ -3,7 +3,6 @@ import { PlanType } from '../types';
 import { LockIcon, StarIcon, CheckCircleIcon } from './IconComponents';
 import { WOMPI_PUBLIC_KEY } from '../wompiConfig';
 
-// Declara el objeto WompiCheckout que viene del script externo
 declare const WompiCheckout: any;
 
 type PaymentTrigger = 'initial' | 'readjust';
@@ -12,17 +11,17 @@ interface Props {
   type: PaymentTrigger | null;
   onClose: () => void;
   onPaymentSuccess: (planType: PlanType) => void;
+  numberOfSports: number;
 }
 
 const WOMPI_SCRIPT_ID = 'wompi-checkout-script';
 
-const PaymentModal: React.FC<Props> = ({ type, onClose, onPaymentSuccess }) => {
+const PaymentModal: React.FC<Props> = ({ type, onClose, onPaymentSuccess, numberOfSports }) => {
   const [isWompiReady, setIsWompiReady] = useState(false);
   const [processingPlan, setProcessingPlan] = useState<PlanType | null>(null);
   const [paymentError, setPaymentError] = useState<string | null>(null);
 
   useEffect(() => {
-    // Si el script ya existe o WompiCheckout está disponible, no hacemos nada.
     if (document.getElementById(WOMPI_SCRIPT_ID) || typeof WompiCheckout !== 'undefined') {
       setIsWompiReady(true);
       return;
@@ -33,50 +32,26 @@ const PaymentModal: React.FC<Props> = ({ type, onClose, onPaymentSuccess }) => {
     script.src = 'https://checkout.wompi.co/widget.js';
     script.async = true;
     
-    script.onload = () => {
-      setIsWompiReady(true);
-    };
-
-    script.onerror = () => {
-      setPaymentError("No se pudo cargar el componente de pago. Por favor, revisa tu conexión a internet.");
-    };
-
+    script.onload = () => setIsWompiReady(true);
+    script.onerror = () => setPaymentError("No se pudo cargar el componente de pago. Por favor, revisa tu conexión a internet.");
     document.body.appendChild(script);
-
-    return () => {
-      // Limpia el script si el componente se desmonta, aunque en este caso
-      // es mejor dejarlo por si el modal se vuelve a abrir.
-      // const existingScript = document.getElementById(WOMPI_SCRIPT_ID);
-      // if (existingScript) {
-      //   document.body.removeChild(existingScript);
-      // }
-    };
   }, []);
 
-
   const details = {
-    initial: {
-      title: 'Elige tu Plan',
-      description: 'Selecciona la opción que mejor se adapte a tus metas.',
-    },
-    readjust: {
-      title: 'Actualiza tu Plan',
-      description: 'Puedes hacer un reajuste único o suscribirte para tener reajustes ilimitados.',
-    },
+    initial: { title: 'Elige tu Plan', description: 'Selecciona la opción que mejor se adapte a tus metas.' },
+    readjust: { title: 'Actualiza tu Plan', description: 'Puedes hacer un reajuste único o suscribirte para tener reajustes ilimitados.' },
   };
-
   const modalDetails = type ? details[type] : details.initial;
 
   const handlePay = (planType: PlanType) => {
     setProcessingPlan(planType);
     setPaymentError(null);
 
-    if (!WOMPI_PUBLIC_KEY) {
-        setPaymentError("La configuración de pagos no está completa. Contacta a soporte.");
-        console.error("WOMPI_PUBLIC_KEY is not defined in environment variables.");
-        setProcessingPlan(null);
-        return;
-    }
+    const isSubscription = planType === 'subscription';
+    const basePricePerSport = 5000;
+    const oneTimePrice = (numberOfSports || 1) * basePricePerSport;
+    const amountInCents = isSubscription ? 20000_00 : oneTimePrice * 100;
+    const reference = `mai-${planType}-${Date.now()}`;
     
     if (typeof WompiCheckout === 'undefined') {
         setPaymentError("El widget de pago no pudo cargarse. Por favor, refresca la página e inténtalo de nuevo.");
@@ -84,11 +59,6 @@ const PaymentModal: React.FC<Props> = ({ type, onClose, onPaymentSuccess }) => {
         return;
     }
 
-    const isSubscription = planType === 'subscription';
-    // Precios en centavos de COP ($5.000 y $20.000)
-    const amountInCents = isSubscription ? 20000_00 : 5000_00; 
-    const reference = `mai-${planType}-${Date.now()}`;
-    
     const checkout = new WompiCheckout({
       currency: 'COP',
       amountInCents: amountInCents,
@@ -99,11 +69,9 @@ const PaymentModal: React.FC<Props> = ({ type, onClose, onPaymentSuccess }) => {
     checkout.open(function (result: any) {
       setProcessingPlan(null);
       const transaction = result.transaction;
-
       if (transaction && transaction.status === 'APPROVED') {
         onPaymentSuccess(planType);
       } else {
-        console.error('Payment failed or was declined:', result);
         const userMessage = transaction ? `Tu pago fue ${transaction.status.toLowerCase()}.` : 'La transacción no pudo completarse.';
         setPaymentError(`${userMessage} Por favor, revisa tus datos e intenta de nuevo.`);
         setTimeout(() => setPaymentError(null), 7000);
@@ -111,89 +79,66 @@ const PaymentModal: React.FC<Props> = ({ type, onClose, onPaymentSuccess }) => {
     });
   };
 
+  const formatCurrency = (value: number) => new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', minimumFractionDigits: 0 }).format(value);
+
+  const oneTimePlanPrice = (numberOfSports || 1) * 5000;
+
   const PlanOption: React.FC<{
-    planType: PlanType;
-    title: string;
-    price: string;
-    priceDetails: string;
-    features: string[];
-    isRecommended?: boolean;
-    buttonText: string;
+    planType: PlanType; title: string; price: string; priceDetails: string;
+    features: string[]; isRecommended?: boolean; buttonText: string;
   }> = ({ planType, title, price, priceDetails, features, isRecommended = false, buttonText }) => {
-    
     const isButtonDisabled = !isWompiReady || !!processingPlan;
-    
     return (
-      <div className={`p-6 rounded-2xl border-2 transition-all ${isRecommended ? 'border-blue-600 bg-blue-50/50' : 'border-slate-200'}`}>
+      <div className={`p-6 rounded-2xl border-2 transition-all ${isRecommended ? 'border-amber-600 bg-amber-50/50 dark:bg-slate-700/40 dark:border-amber-500' : 'border-amber-200 dark:border-slate-700'}`}>
         {isRecommended && (
           <div className="flex justify-center -mt-9 mb-3">
-            <span className="inline-flex items-center gap-1.5 bg-blue-600 text-white text-xs font-semibold px-3 py-1 rounded-full shadow-md">
-              <StarIcon />
-              Recomendado
-            </span>
+            <span className="inline-flex items-center gap-1.5 bg-amber-600 text-white text-xs font-semibold px-3 py-1 rounded-full shadow-md dark:bg-amber-500"><StarIcon /> Recomendado</span>
           </div>
         )}
-        <h3 className="text-xl font-bold text-slate-800 text-center">{title}</h3>
+        <h3 className="text-xl font-bold text-amber-900 text-center dark:text-slate-100">{title}</h3>
         <div className="text-center mt-3">
-            <span className="text-4xl font-extrabold text-slate-900">{price}</span>
-            <span className="text-base font-medium text-slate-500 ml-1">{priceDetails}</span>
+            <span className="text-4xl font-extrabold text-amber-950 dark:text-white">{price}</span>
+            <span className="text-base font-medium text-amber-600 ml-1 dark:text-amber-400">{priceDetails}</span>
         </div>
-        <ul className="mt-6 space-y-3 text-sm text-slate-600">
-            {features.map((feature, i) => (
-                <li key={i} className="flex items-start gap-3">
-                    <CheckCircleIcon />
-                    <span>{feature}</span>
-                </li>
-            ))}
+        <ul className="mt-6 space-y-3 text-sm text-amber-700 dark:text-slate-300">
+            {features.map((feature, i) => (<li key={i} className="flex items-start gap-3"><CheckCircleIcon /><span>{feature}</span></li>))}
         </ul>
-        <button
-            onClick={() => handlePay(planType)}
-            disabled={isButtonDisabled}
-            className={`w-full flex items-center justify-center mt-6 px-6 py-3 text-base font-semibold rounded-xl transition-colors shadow-sm ${isRecommended ? 'text-white bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400' : 'text-slate-800 bg-white hover:bg-slate-100 border border-slate-300 disabled:bg-slate-50'} disabled:cursor-wait`}
-        >
-          <LockIcon />
-          <span className="ml-2">{!isWompiReady ? 'Cargando...' : buttonText}</span>
+        <button onClick={() => handlePay(planType)} disabled={isButtonDisabled}
+            className={`w-full flex items-center justify-center mt-6 px-6 py-3 text-base font-semibold rounded-xl transition-colors shadow-sm ${isRecommended ? 'text-white bg-amber-600 hover:bg-amber-700 disabled:bg-amber-400 dark:bg-amber-500 dark:hover:bg-amber-600' : 'text-amber-900 bg-white hover:bg-amber-100 border border-amber-300 disabled:bg-amber-50 dark:text-slate-100 dark:bg-slate-700 dark:border-slate-600 dark:hover:bg-slate-600'} disabled:cursor-wait`}>
+          <LockIcon /><span className="ml-2">{!isWompiReady ? 'Cargando...' : buttonText}</span>
         </button>
       </div>
     );
   };
 
-
   return (
     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4" aria-modal="true" role="dialog">
-      <div className="relative bg-white rounded-2xl shadow-xl w-full max-w-2xl animate-fade-in-up">
+      <div className="relative bg-white dark:bg-slate-800 rounded-2xl shadow-xl w-full max-w-2xl animate-fade-in-up">
         <div className="p-6 sm:p-8">
             <div className="flex items-start justify-between">
                 <div className="text-center w-full">
-                    <h2 className="text-2xl font-bold text-slate-900">{modalDetails.title}</h2>
-                    <p className="text-sm text-slate-600 mt-1">{modalDetails.description}</p>
+                    <h2 className="text-2xl font-bold text-amber-950 dark:text-slate-100">{modalDetails.title}</h2>
+                    <p className="text-sm text-amber-700 mt-1 dark:text-slate-400">{modalDetails.description}</p>
                 </div>
-                <button onClick={onClose} className="absolute top-4 right-4 p-1.5 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition-colors">
+                <button onClick={onClose} className="absolute top-4 right-4 p-1.5 text-amber-400 hover:text-amber-600 rounded-full hover:bg-amber-100 transition-colors dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-700">
                     <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" /></svg>
                 </button>
             </div>
             
             <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-6">
                 <PlanOption 
-                    planType='one-time'
-                    title='Plan Básico'
-                    price='$5.000'
-                    priceDetails='COP'
-                    features={['Plan de entrenamiento personalizado por IA', 'Seguimiento de progreso semanal', 'Soporte estándar por email']}
-                    buttonText='Pagar $5.000'
+                    planType='one-time' title='Plan Básico' price={formatCurrency(oneTimePlanPrice)} priceDetails='COP'
+                    features={[`Plan de IA para ${numberOfSports} deporte(s)`, 'Seguimiento de progreso semanal', 'Soporte estándar por email']}
+                    buttonText={`Pagar ${formatCurrency(oneTimePlanPrice)}`}
                 />
                 <PlanOption 
-                    planType='subscription'
-                    title='Plan Premium'
-                    price='$20.000'
-                    priceDetails='/ mes'
+                    planType='subscription' title='Plan Premium' price='$20.000' priceDetails='/ mes'
                     features={['Todo lo del Plan Básico, y además:', 'Reajustes de plan ILIMITADOS', 'Acceso anticipado a nuevas funciones', 'Soporte prioritario']}
-                    isRecommended={true}
-                    buttonText='Suscribirme'
+                    isRecommended={true} buttonText='Suscribirme'
                 />
             </div>
              {paymentError && (
-                <div className="mt-6 text-center bg-red-50 border border-red-200 text-red-800 text-sm rounded-lg p-3 animate-fade-in">
+                <div className="mt-6 text-center bg-red-50 dark:bg-red-500/20 border border-red-200 dark:border-red-500/30 text-red-800 dark:text-red-300 text-sm rounded-lg p-3 animate-fade-in">
                     <strong>¡Error!</strong> {paymentError}
                 </div>
              )}

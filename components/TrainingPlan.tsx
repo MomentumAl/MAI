@@ -1,125 +1,252 @@
-import React, { useState, useMemo } from 'react';
-import { TrainingPlanData, Workout, WorkoutStatus } from '../types';
+import React, { useState } from 'react';
+import { TrainingPlanData, WorkoutStatus, Workout, UserData } from '../types';
+import { SwimIcon, RunIcon, CycleIcon, DumbbellIcon, RestIcon, FocusIcon, CalendarIcon, CheckIcon, ArrowLeftIcon, ArrowRightIcon, AdjustIcon, WarningIcon } from './IconComponents';
+import WorkoutDetailModal from './WorkoutDetailModal';
 
-const WorkoutCard: React.FC<{ workout: Workout, onStatusChange: (id: string, status: WorkoutStatus) => void }> = ({ workout, onStatusChange }) => {
-  return (
-    <div className={`p-4 rounded-xl shadow-sm transition-all border ${workout.status === 'completed' ? 'bg-green-50 border-green-200' : workout.status === 'skipped' ? 'bg-red-50 border-red-200' : 'bg-white border-slate-200'}`}>
-      <div className="flex justify-between items-start">
-        <div>
-          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">{workout.day} - {workout.date}</p>
-          <h4 className="text-lg font-bold text-slate-800 mt-1">{workout.type}</h4>
-        </div>
-        <div className="flex items-center gap-2">
-           <button onClick={() => onStatusChange(workout.id, 'completed')} className={`p-1.5 rounded-full transition-colors ${workout.status === 'completed' ? 'bg-green-500 text-white' : 'bg-slate-100 hover:bg-green-100 text-slate-500'}`} title="Marcar como completado">
-            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" /></svg>
-          </button>
-          <button onClick={() => onStatusChange(workout.id, 'skipped')} className={`p-1.5 rounded-full transition-colors ${workout.status === 'skipped' ? 'bg-red-500 text-white' : 'bg-slate-100 hover:bg-red-100 text-slate-500'}`} title="Marcar como saltado">
-             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" /></svg>
-          </button>
-           <button onClick={() => onStatusChange(workout.id, 'pending')} className={`p-1.5 rounded-full transition-colors ${workout.status === 'pending' ? 'bg-slate-500 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-500'}`} title="Marcar como pendiente">
-             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="currentColor" viewBox="0 0 20 20"><path d="M8 5a1 1 0 100 2h5.586l-1.293 1.293a1 1 0 001.414 1.414l3-3a1 1 0 000-1.414l-3-3a1 1 0 10-1.414 1.414L13.586 6H8z" /><path d="M12 15a1 1 0 100-2H6.414l1.293-1.293a1 1 0 10-1.414-1.414l-3 3a1 1 0 000 1.414l3 3a1 1 0 001.414-1.414L6.414 14H12z" /></svg>
-          </button>
-        </div>
-      </div>
-      <p className="text-slate-600 mt-2 text-sm whitespace-pre-line">{workout.description}</p>
-    </div>
-  );
-};
-
-interface TrainingPlanProps {
-  planData: TrainingPlanData;
+interface Props {
+  plan: TrainingPlanData;
   userName: string;
-  onUpdatePlan: (updatedPlan: TrainingPlanData) => void;
-  onReadjust: () => void;
+  isSubscribed: boolean;
   onReset: () => void;
+  onUpdateWorkoutStatus: (workoutId: string, status: WorkoutStatus) => void;
+  onInitiateReadjust: () => void;
+  userData: UserData;
 }
 
-const TrainingPlan: React.FC<TrainingPlanProps> = ({ planData, userName, onUpdatePlan, onReadjust, onReset }) => {
-  const [selectedWeek, setSelectedWeek] = useState(0);
+const getWorkoutAccent = (type: string): { icon: React.ReactElement; emoji: string; colors: string } => {
+    const lowerType = type.toLowerCase();
+    
+    if (lowerType.startsWith('natación')) {
+        return { icon: <SwimIcon />, emoji: '🏊‍♂️', colors: 'bg-teal-100 text-teal-700' };
+    }
+    if (lowerType.startsWith('running')) {
+        return { icon: <RunIcon />, emoji: '🏃‍♀️', colors: 'bg-sky-100 text-sky-700' };
+    }
+    if (lowerType.startsWith('ciclismo')) {
+        return { icon: <CycleIcon />, emoji: '🚴', colors: 'bg-orange-100 text-orange-700' };
+    }
+    if (lowerType.includes('fuerza') || lowerType.includes('gimnasio')) {
+        return { icon: <DumbbellIcon />, emoji: '💪', colors: 'bg-yellow-100 text-yellow-700' };
+    }
+    if (lowerType.includes('descanso')) {
+        return { icon: <RestIcon />, emoji: '😴', colors: 'bg-indigo-100 text-indigo-700' };
+    }
+    if (lowerType.includes('recuperación')) {
+        return { icon: <RunIcon />, emoji: '🧘', colors: 'bg-cyan-100 text-cyan-700'};
+    }
+    // Default fallback
+    return { icon: <RunIcon />, emoji: '🏆', colors: 'bg-amber-100 text-amber-700' };
+};
 
-  const handleStatusChange = (workoutId: string, newStatus: WorkoutStatus) => {
-    const updatedPlan = {
-      ...planData,
-      plan: planData.plan.map(week => ({
-        ...week,
-        workouts: week.workouts.map(workout =>
-          workout.id === workoutId ? { ...workout, status: newStatus } : workout
-        ),
-      })),
-    };
-    onUpdatePlan(updatedPlan);
+const formatDate = (dateString: string): string => {
+    const date = new Date(`${dateString}T00:00:00`);
+    return date.toLocaleDateString('es-ES', {
+        month: 'long',
+        day: 'numeric'
+    });
+};
+
+const ProgressBar: React.FC<{ progress: number; label: string }> = ({ progress, label }) => (
+  <div>
+    <div className="flex justify-between mb-1">
+      <span className="text-xs font-semibold text-amber-800">{label}</span>
+      <span className="text-xs font-semibold text-amber-800">{Math.round(progress)}%</span>
+    </div>
+    <div className="w-full bg-amber-200 rounded-full h-2.5">
+      <div className="bg-green-500 h-2.5 rounded-full" style={{ width: `${progress}%` }}></div>
+    </div>
+  </div>
+);
+
+
+const WeekView: React.FC<Props> = ({ plan, userName, isSubscribed, onReset, onUpdateWorkoutStatus, onInitiateReadjust, userData }) => {
+  const [currentWeekIndex, setCurrentWeekIndex] = useState(0);
+  const [showReadjustPrompt, setShowReadjustPrompt] = useState(false);
+  const [selectedWorkout, setSelectedWorkout] = useState<Workout | null>(null);
+
+  const currentWeekData = plan.plan[currentWeekIndex];
+
+  const handleSkipWorkout = (workoutId: string) => {
+    onUpdateWorkoutStatus(workoutId, 'skipped');
+    setShowReadjustPrompt(true);
   };
 
-  const currentWeekData = planData.plan[selectedWeek];
+  const goToNextWeek = () => {
+    if (currentWeekIndex < plan.plan.length - 1) {
+      setCurrentWeekIndex(currentWeekIndex + 1);
+    }
+  };
 
-  const totalWorkouts = useMemo(() => planData.plan.flat().flatMap(w => w.workouts).length, [planData]);
-  const completedWorkouts = useMemo(() => planData.plan.flat().flatMap(w => w.workouts).filter(w => w.status === 'completed').length, [planData]);
-  const progressPercentage = totalWorkouts > 0 ? (completedWorkouts / totalWorkouts) * 100 : 0;
+  const goToPrevWeek = () => {
+    if (currentWeekIndex > 0) {
+      setCurrentWeekIndex(currentWeekIndex - 1);
+    }
+  };
 
-  if (!planData || !planData.plan || planData.plan.length === 0) {
-    return (
-      <div className="text-center p-8">
-        <h2 className="text-xl font-bold">No se encontró un plan de entrenamiento.</h2>
-        <button onClick={onReset} className="mt-4 px-6 py-2 text-white bg-blue-600 rounded-lg">
-          Crear un nuevo plan
-        </button>
-      </div>
-    );
-  }
+  const sortedWorkouts = currentWeekData.workouts.sort((a, b) => {
+    const dateA = new Date(a.date).getTime();
+    const dateB = new Date(b.date).getTime();
+    if(dateA === dateB) {
+        if (a.description.startsWith("Sesión AM:")) return -1;
+        if (a.description.startsWith("Sesión PM:")) return 1;
+    }
+    return dateA - dateB;
+  });
+
+  const workoutsForWeek = currentWeekData.workouts.filter(w => !w.type.toLowerCase().includes('descanso'));
+  const completedInWeek = workoutsForWeek.filter(w => w.status === 'completed').length;
+  const weeklyProgress = workoutsForWeek.length > 0 ? (completedInWeek / workoutsForWeek.length) * 100 : 0;
+
+  const allWorkouts = plan.plan.flatMap(week => week.workouts).filter(w => !w.type.toLowerCase().includes('descanso'));
+  const totalCompleted = allWorkouts.filter(w => w.status === 'completed').length;
+  const totalProgress = allWorkouts.length > 0 ? (totalCompleted / allWorkouts.length) * 100 : 0;
+
 
   return (
-    <div className="container mx-auto px-4 py-8 animate-fade-in">
-        <div className="bg-white p-6 rounded-2xl shadow-lg border border-slate-200">
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+    <div className="bg-amber-100/80 backdrop-blur-md p-4 sm:p-6 rounded-2xl shadow-lg border border-amber-300/40 animate-fade-in">
+      <div className="text-center border-b border-amber-200 pb-6 mb-6">
+        <h2 className="text-3xl font-extrabold text-amber-950">¡Tu Plan está Listo, {userName}!</h2>
+        <p className="mt-2 text-amber-800">Aquí tienes tu hoja de ruta hacia el éxito. ¡A por ello!</p>
+      </div>
+      
+      <div className="px-2 sm:px-4 mb-6">
+        <h3 className="text-base font-bold text-amber-900 mb-3 text-center sm:text-left">Progreso General</h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <ProgressBar progress={weeklyProgress} label="Progreso Semanal" />
+            <ProgressBar progress={totalProgress} label="Progreso Total del Plan" />
+        </div>
+      </div>
+
+      <div className="bg-amber-50/60 p-4 sm:p-6 rounded-xl border border-amber-200/50">
+        <div className="flex items-center justify-between mb-5 flex-wrap gap-4">
+            <div className="flex items-center gap-4">
+                <div className="bg-amber-100 text-amber-700 p-3 rounded-full hidden sm:flex"><CalendarIcon /></div>
                 <div>
-                    <h1 className="text-3xl font-extrabold text-slate-900">Tu Plan de Entrenamiento, {userName}</h1>
-                    <p className="text-slate-500 mt-1">¡Es hora de moverse! Sigue tu plan y marca tu progreso.</p>
-                </div>
-                <div className="flex items-center gap-2 flex-shrink-0">
-                    <button onClick={onReadjust} className="px-4 py-2 text-sm font-semibold text-white bg-blue-600 rounded-xl hover:bg-blue-700 transition-colors shadow-sm">
-                        Reajustar Plan
-                    </button>
-                    <button onClick={onReset} className="px-4 py-2 text-sm font-semibold text-slate-700 bg-slate-100 rounded-xl hover:bg-slate-200 transition-colors">
-                        Nuevo Plan
-                    </button>
+                    <h3 className="text-xl font-bold text-amber-900">Semana {currentWeekData.week} <span className="text-amber-500 font-medium">de {plan.plan.length}</span></h3>
+                    <div className="flex items-center gap-2 text-sm text-amber-800 mt-1">
+                        <FocusIcon />
+                        <span className="font-semibold">Foco:</span>
+                        <span>{currentWeekData.focus}</span>
+                    </div>
                 </div>
             </div>
-
-            <div className="mt-6">
-                <h3 className="text-sm font-semibold text-slate-800">Progreso Total</h3>
-                <div className="w-full bg-slate-200 rounded-full h-2.5 mt-2">
-                    <div className="bg-blue-600 h-2.5 rounded-full transition-all duration-500" style={{ width: `${progressPercentage}%` }}></div>
-                </div>
-                <p className="text-xs text-slate-500 text-right mt-1">{completedWorkouts} de {totalWorkouts} entrenamientos completados</p>
-            </div>
-
-            <div className="mt-6">
-                <div className="border-b border-slate-200">
-                    <nav className="-mb-px flex space-x-4 overflow-x-auto" aria-label="Weeks">
-                        {planData.plan.map((week, index) => (
-                            <button
-                                key={week.week}
-                                onClick={() => setSelectedWeek(index)}
-                                className={`whitespace-nowrap py-3 px-1 border-b-2 font-medium text-sm transition-colors ${selectedWeek === index ? 'border-blue-500 text-blue-600' : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300'}`}
-                            >
-                                Semana {week.week}
-                            </button>
-                        ))}
-                    </nav>
-                </div>
-            </div>
-
-            <div className="mt-6">
-                <h3 className="text-xl font-bold text-slate-800">Foco Semanal: <span className="text-blue-600">{currentWeekData.focus}</span></h3>
-                <div className="mt-4 grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
-                    {currentWeekData.workouts.map(workout => (
-                        <WorkoutCard key={workout.id} workout={workout} onStatusChange={handleStatusChange} />
-                    ))}
-                </div>
+            <div className="flex items-center gap-2">
+                <button onClick={goToPrevWeek} disabled={currentWeekIndex === 0} className="p-2 rounded-full bg-white/75 border border-amber-300 text-amber-600 hover:bg-amber-100 disabled:opacity-50 disabled:cursor-not-allowed">
+                    <ArrowLeftIcon />
+                </button>
+                <button onClick={goToNextWeek} disabled={currentWeekIndex === plan.plan.length - 1} className="p-2 rounded-full bg-white/75 border border-amber-300 text-amber-600 hover:bg-amber-100 disabled:opacity-50 disabled:cursor-not-allowed">
+                    <ArrowRightIcon />
+                </button>
             </div>
         </div>
+        
+        {showReadjustPrompt && (
+            <div className="bg-yellow-50 border-l-4 border-yellow-400 p-4 rounded-r-lg my-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 animate-fade-in">
+                <div className="flex items-start">
+                    <div className="flex-shrink-0 pt-0.5">
+                        <WarningIcon />
+                    </div>
+                    <div className="ml-3">
+                        <h4 className="font-bold text-yellow-900">¿Necesitas un ajuste?</h4>
+                        <p className="text-yellow-800 text-sm mt-1">
+                            ¡No hay problema! La IA puede adaptar tu plan a tu progreso actual para que sigas por el buen camino.
+                        </p>
+                    </div>
+                </div>
+                <button 
+                    onClick={onInitiateReadjust} 
+                    className="w-full sm:w-auto bg-amber-900 text-white font-semibold text-sm px-4 py-2 rounded-xl hover:bg-amber-950 transition-colors flex-shrink-0 shadow-sm self-end sm:self-center"
+                >
+                    {isSubscribed ? 'Reajustar Plan (Incluido)' : 'Reajustar Plan'}
+                </button>
+            </div>
+        )}
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
+            {sortedWorkouts.map(workout => {
+                const accent = getWorkoutAccent(workout.type);
+                const isRest = workout.type.toLowerCase().includes('descanso');
+                const cardStyle = workout.status === 'completed' 
+                    ? 'bg-green-100/80 border-green-300/80' 
+                    : workout.status === 'skipped'
+                        ? 'bg-yellow-100/80 border-yellow-300/80 opacity-90'
+                        : 'bg-white/60 border-amber-200/80 shadow-sm';
+
+                return (
+                    <div key={workout.id} className={`p-4 rounded-xl flex flex-col justify-between transition-all duration-300 border ${cardStyle}`}>
+                        <div>
+                            <div className="flex items-center justify-between">
+                                <p className="font-bold text-amber-900 text-lg">{workout.day}, <span className="text-base font-medium text-amber-800">{formatDate(workout.date)}</span></p>
+                                <p className={`text-xs font-semibold uppercase tracking-wider px-2 py-1 rounded-full ${accent.colors}`}>{accent.emoji} {workout.type}</p>
+                            </div>
+                            <p className={`mt-3 text-sm text-amber-800 min-h-[40px] ${workout.status === 'completed' ? 'line-through' : ''}`}>{workout.description}</p>
+                        </div>
+                        <div className="mt-4">
+                             {!isRest && (
+                                <>
+                                    {workout.status === 'pending' && (
+                                        <div className="flex items-center gap-2">
+                                            <button 
+                                                onClick={() => onUpdateWorkoutStatus(workout.id, 'completed')}
+                                                className="w-full flex items-center justify-center gap-2 text-xs font-semibold py-2 rounded-lg transition-colors bg-green-100 text-green-800 hover:bg-green-200"
+                                            >
+                                               Completado ✅
+                                            </button>
+                                            <button 
+                                                onClick={() => handleSkipWorkout(workout.id)}
+                                                className="w-full flex items-center justify-center gap-2 text-xs font-semibold py-2 rounded-lg transition-colors bg-amber-100 text-amber-800 hover:bg-amber-200"
+                                            >
+                                               No lo hice ❌
+                                            </button>
+                                        </div>
+                                    )}
+                                    {workout.status === 'completed' && (
+                                        <div className="w-full flex items-center justify-center gap-2 text-xs font-semibold py-2 rounded-lg bg-green-100 text-green-800 cursor-default">
+                                            <CheckIcon /> Completado
+                                        </div>
+                                    )}
+                                     {workout.status === 'skipped' && (
+                                        <div className="w-full flex items-center justify-center gap-2 text-xs font-semibold py-2 rounded-lg bg-yellow-100 text-yellow-800 cursor-default">
+                                            Omitido
+                                        </div>
+                                    )}
+                                </>
+                             )}
+                            <button onClick={() => setSelectedWorkout(workout)} className="mt-2 w-full text-center text-xs font-semibold text-amber-700 hover:text-amber-900 py-1.5 rounded-lg hover:bg-amber-100/80 transition-colors">
+                                Ver Detalles
+                            </button>
+                        </div>
+                    </div>
+                );
+            })}
+        </div>
+      </div>
+
+      <div className="mt-8 pt-6 border-t border-amber-200 flex flex-col sm:flex-row items-center justify-center gap-4">
+        <button
+            onClick={onInitiateReadjust}
+            className="w-full sm:w-auto px-6 py-3 font-semibold text-white bg-amber-900 rounded-xl hover:bg-amber-950 transition-colors shadow flex items-center justify-center gap-2"
+        >
+            <AdjustIcon />
+            {isSubscribed ? 'Reajustar Plan (Incluido)' : 'Reajustar Plan'}
+        </button>
+        <button
+          onClick={onReset}
+          className="w-full sm:w-auto px-6 py-3 font-semibold text-amber-700 bg-amber-100 rounded-xl hover:bg-amber-200 transition-colors"
+        >
+          Crear un Nuevo Plan
+        </button>
+      </div>
+
+       {selectedWorkout && (
+        <WorkoutDetailModal
+          workout={selectedWorkout}
+          userData={userData}
+          onClose={() => setSelectedWorkout(null)}
+        />
+      )}
     </div>
   );
 };
 
-export default TrainingPlan;
+export default WeekView;

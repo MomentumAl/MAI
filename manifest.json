@@ -3,12 +3,12 @@
   "name": "MAI: Momentum Athlete Intelligence",
   "icons": [
     {
-      "src": "/icons/icon-192x192.png",
+      "src": "https://iili.io/Kj2dlmG.png",
       "type": "image/png",
       "sizes": "192x192"
     },
     {
-      "src": "/icons/icon-512x512.png",
+      "src": "https://iili.io/Kj2dlmG.png",
       "type": "image/png",
       "sizes": "512x512"
     }
@@ -16,5 +16,5 @@
   "start_url": ".",
   "display": "standalone",
   "theme_color": "#ffffff",
-  "background_color": "#f1f5f9"
+  "background_color": "#f8fafc"
 }
