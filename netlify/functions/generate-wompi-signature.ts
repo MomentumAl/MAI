@@ -19,11 +19,20 @@ const handler: Handler = async (event: HandlerEvent, context: HandlerContext) =>
       };
     }
 
-    const integritySecret = process.env.WOMPI_TEST_INTEGRITY_SECRET;
+    // Netlify provides the CONTEXT environment variable to distinguish between deploy contexts
+    const isProd = process.env.CONTEXT === 'production';
+
+    const integritySecret = isProd 
+        ? process.env.WOMPI_PROD_INTEGRITY_SECRET 
+        : process.env.WOMPI_TEST_INTEGRITY_SECRET;
+
     if (!integritySecret) {
       return {
         statusCode: 500,
-        body: JSON.stringify({ error: "Server configuration error: Missing integrity secret" }),
+        body: JSON.stringify({ 
+            error: "Server configuration error: Missing Wompi integrity secret for the current environment.",
+            environment: isProd ? 'Production' : 'Test'
+        }),
       };
     }
 
