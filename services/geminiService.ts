@@ -1,64 +1,83 @@
-import { GoogleGenAI, Type } from "@google/genai";
 import { UserData, TrainingPlanData, Sport, Workout, ReadjustmentFeedback } from '../types';
 
-if (!process.env.API_KEY) {
-    throw new Error("API_KEY environment variable not set");
-}
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+// Custom AI object to proxy requests to our Netlify function
+const ai = {
+    models: {
+        generateContent: async (request: { model: string, contents: any, config: any }) => {
+            const response = await fetch('/.netlify/functions/gemini-proxy', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(request),
+            });
+
+            if (!response.ok) {
+                const errorBody = await response.json();
+                console.error("Proxy API Error:", errorBody);
+                throw new Error(errorBody.error || "Failed to fetch from proxy");
+            }
+            
+            // The proxy is designed to return { text: '...' }, which mimics the SDK's response.text getter
+            const data = await response.json();
+            return { text: data.text };
+        }
+    }
+};
 
 const trainingPlanSchema = {
-    type: Type.OBJECT,
+    type: "object",
     properties: {
         plan: {
-            type: Type.ARRAY,
+            type: "array",
             description: "Array of weekly training plans.",
             items: {
-                type: Type.OBJECT,
+                type: "object",
                 properties: {
                     week: {
-                        type: Type.NUMBER,
-                        description: "The week number of the plan (e.g., 1, 2, 3...)."
+                        type: "number",
+                        description: "The week number of the plan (e.g., 1, 2, 3...)"
                     },
                     focus: {
-                        type: Type.STRING,
+                        type: "string",
                         description: "The main focus for the week (e.g., 'Construcción de Base Aeróbica', 'Semana de Pico', 'Tapering')."
                     },
                     workouts: {
-                        type: Type.ARRAY,
+                        type: "array",
                         description: "An array of 7 daily workouts for the week, including rest days.",
                         items: {
-                            type: Type.OBJECT,
+                            type: "object",
                             properties: {
                                 id: {
-                                    type: Type.STRING,
+                                    type: "string",
                                     description: "A unique identifier for the workout (e.g., a UUID)."
                                 },
                                 day: {
-                                    type: Type.STRING,
+                                    type: "string",
                                     description: "The day of the week ('Lunes', 'Martes', etc.)."
                                 },
                                 date: {
-                                    type: Type.STRING,
+                                    type: "string",
                                     description: "The specific calendar date of the workout in YYYY-MM-DD format (e.g., '2024-07-29')."
                                 },
                                 type: {
-                                    type: Type.STRING,
+                                    type: "string",
                                     description: "The type of workout, prefixed with the sport. Examples: 'Running: Tirada Larga', 'Ciclismo: Rodillo', 'Natación: Técnica', 'Fuerza: Full Body', 'Descanso'."
                                 },
                                 description: {
-                                    type: Type.STRING,
+                                    type: "string",
                                     description: "A concise, actionable description of the workout. Occasionally, can include a brief practical tip related to nutrition or recovery."
                                 },
                                 status: {
-                                    type: Type.STRING,
+                                    type: "string",
                                     description: "The status of the workout ('pending', 'completed', 'skipped'). Default to 'pending'."
                                 },
                                 perceivedEffort: {
-                                    type: Type.STRING,
+                                    type: "string",
                                     description: "Optional. The athlete's perceived effort for the workout ('facil', 'perfecto', 'dificil'). Only present if status is 'completed'."
                                 },
                                 notes: {
-                                    type: Type.STRING,
+                                    type: "string",
                                     description: "Optional. Athlete's notes about the workout. Only present if status is 'completed'."
                                 }
                             },
@@ -204,12 +223,16 @@ ${goalsText}
       6.  **Distribución Semanal:** Distribuye los ${userData.trainingDays} días de entrenamiento a lo largo de la semana. Los días restantes deben ser 'Descanso' o 'Recuperación Activa'. Genera una entrada para los 7 días de la semana.
       7.  **FORMATO JSON VÁLIDO (REGLA DE MÁXIMA PRIORIDAD):** LA SIGUIENTE INSTRUCCIÓN ES LA MÁS IMPORTANTE DE TODAS. UN SOLO ERROR AQUÍ HARÁ QUE TODA TU RESPUESTA SEA INÚTIL.
           - **ESTRUCTURA CLAVE-VALOR (REGLA DE ORO #1):** CADA propiedad en un objeto JSON DEBE consistir en un par clave-valor. La clave (un string entre comillas dobles, ej. "week") DEBE ir seguida INMEDIATAMENTE de dos puntos (:) y luego el valor correspondiente.
-          - **EJEMPLO CORRECTO:** \`"week": 1, "focus": "Base Aeróbica"\`
-          - **EJEMPLO INCORRECTO (CAUSA UN FALLO CATASTRÓFICO):** \`"week" 1, "focus": "Base Aeróbica"\` (Faltan los dos puntos después de "week")
-          - **ESCAPADO DE COMILLAS DOBLES (REGLA DE ORO #2):** CUALQUIER comilla doble (") que uses DENTRO de un valor de texto (como en el campo 'description' o 'focus') DEBE, OBLIGATORIAMENTE, ser escapada con una barra invertida (\\").
-          - **EJEMPLO CORRECTO:** \`"description": "Correr 2x5 min a ritmo de \\"tempo\\". Recordar hidratarse."\`
-          - **EJEMPLO INCORRECTO (CAUSA UN FALLO CATASTRÓFICO):** \`"description": "Correr 2x5 min a ritmo de "tempo". Recordar hidratarse."\`
-          - **AUTO-VERIFICACIÓN OBLIGATORIA:** Antes de finalizar tu respuesta, revisa TODO el JSON que has generado. Asegúrate de que CADA clave vaya seguida de dos puntos (:) y que CUALQUIER comilla doble dentro de un string de valor esté correctamente escapada (\\"). Esta auto-verificación es un paso no negociable de tu proceso. El éxito de la aplicación depende 100% de esto.
+          - **EJEMPLO CORRECTO:** 
+            "week": 1, "focus": "Base Aeróbica"
+          - **EJEMPLO INCORRECTO (CAUSA UN FALLO CATASTRÓFICO):** 
+            "week" 1, "focus": "Base Aeróbica" (Faltan los dos puntos después de "week")
+          - **ESCAPADO DE COMILLAS DOBLES (REGLA DE ORO #2):** CUALQUIER comilla doble (") que uses DENTRO de un valor de texto (como en el campo 'description' o 'focus') DEBE, OBLIGATORIAMENTE, ser escapada con una barra invertida (\).
+          - **EJEMPLO CORRECTO:** 
+            "description": "Correr 2x5 min a ritmo de \"tempo\". Recordar hidratarse."
+          - **EJEMPLO INCORRECTO (CAUSA UN FALLO CATASTRÓFICO):** 
+            "description": "Correr 2x5 min a ritmo de "tempo". Recordar hidratarse."
+          - **AUTO-VERIFICACIÓN OBLIGATORIA:** Antes de finalizar tu respuesta, revisa TODO el JSON que has generado. Asegúrate de que CADA clave vaya seguida de dos puntos (:) y que CUALQUIER comilla doble dentro de un string de valor esté correctamente escapada (\). Esta auto-verificación es un paso no negociable de tu proceso. El éxito de la aplicación depende 100% de esto.
           - Adicionalmente: Usa IDs únicos (UUID v4) para cada workout, status 'pending', y todo el texto en Español.
       8.  **Realismo y Sobrecarga Progresiva:** La progresión en volumen e intensidad debe ser razonable para el nivel del atleta.
       9.  **Doble Jornada (Opcional):** Si está permitido, programa dobles jornadas de forma inteligente (una sesión de alta intensidad + una de baja). Deben tener la misma fecha y sus descripciones empezar con "Sesión AM:" y "Sesión PM:".

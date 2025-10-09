@@ -1,10 +1,20 @@
 // wompiConfig.ts
 
-// ❗️❗️❗️ ACCIÓN REQUERIDA ANTES DEL LANZAMIENTO ❗️❗️❗️
-// Reemplaza la siguiente clave de PRUEBAS por tu LLAVE PÚBLICA DE PRODUCCIÓN de Wompi.
-// Si no lo haces, NO podrás procesar pagos reales.
-// Puedes encontrar tu llave de producción en tu dashboard de Wompi.
-export const WOMPI_PUBLIC_KEY = 'pub_prod_ryvpc0DxAa7PJjFI5B1BbnyjKHLpDDsZ';
+// FORZANDO MODO DE PRUEBAS PARA ESTE DESPLIEGUE
+// Se usará la llave de pruebas sin importar el ambiente.
 
-// ❗️ NUNCA expongas tu llave privada en el código del frontend.
-// La llave privada solo debe usarse en tu servidor (backend).
+// --- LLAVES DE PRUEBAS (Sandbox) ---
+const WOMPI_PUBLIC_KEY_TEST = 'pub_test_byTgToTmnJqkYfgnxYcZOvpA8lB8sH2Q';
+
+// --- LLAVES DE PRODUCCIÓN (cuando las necesitemos) ---
+// const WOMPI_PUBLIC_KEY_PROD = 'pub_prod_ryvpc0DxAa7PJjFI5B1BbnyjKHLpDDsZ';
+
+/**
+ * Llaves exportadas para ser usadas en la aplicación.
+ * Forzadas a TEST para este despliegue de prueba.
+ */
+export const WOMPI_PUBLIC_KEY = WOMPI_PUBLIC_KEY_TEST;
+
+// Mensaje en la consola para verificar qué llaves se están usando
+console.log(`Wompi environment: Forced Test`);
+console.log(`Using Wompi Public Key: ${WOMPI_PUBLIC_KEY}`);

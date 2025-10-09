@@ -3,7 +3,8 @@ import { PlanType } from '../types';
 import { LockIcon, StarIcon, CheckCircleIcon } from './IconComponents';
 import { WOMPI_PUBLIC_KEY } from '../wompiConfig';
 
-declare const WompiCheckout: any;
+// El nombre correcto del objeto global es WidgetCheckout
+declare const WidgetCheckout: any;
 
 type PaymentTrigger = 'initial' | 'readjust';
 
@@ -14,27 +15,26 @@ interface Props {
   numberOfSports: number;
 }
 
-const WOMPI_SCRIPT_ID = 'wompi-checkout-script';
-
 const PaymentModal: React.FC<Props> = ({ type, onClose, onPaymentSuccess, numberOfSports }) => {
   const [isWompiReady, setIsWompiReady] = useState(false);
   const [processingPlan, setProcessingPlan] = useState<PlanType | null>(null);
   const [paymentError, setPaymentError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (document.getElementById(WOMPI_SCRIPT_ID) || typeof WompiCheckout !== 'undefined') {
+    // Verificamos si WidgetCheckout está listo
+    if (typeof WidgetCheckout !== 'undefined') {
       setIsWompiReady(true);
       return;
     }
 
-    const script = document.createElement('script');
-    script.id = WOMPI_SCRIPT_ID;
-    script.src = 'https://checkout.wompi.co/widget.js';
-    script.async = true;
-    
-    script.onload = () => setIsWompiReady(true);
-    script.onerror = () => setPaymentError("No se pudo cargar el componente de pago. Por favor, revisa tu conexión a internet.");
-    document.body.appendChild(script);
+    const intervalId = setInterval(() => {
+      if (typeof WidgetCheckout !== 'undefined') {
+        setIsWompiReady(true);
+        clearInterval(intervalId);
+      }
+    }, 500);
+
+    return () => clearInterval(intervalId);
   }, []);
 
   const details = {
@@ -43,27 +43,62 @@ const PaymentModal: React.FC<Props> = ({ type, onClose, onPaymentSuccess, number
   };
   const modalDetails = type ? details[type] : details.initial;
 
-  const handlePay = (planType: PlanType) => {
+  const handlePay = async (planType: PlanType) => {
     setProcessingPlan(planType);
     setPaymentError(null);
+
+    // Usamos WidgetCheckout para la verificación
+    if (typeof WidgetCheckout === 'undefined') {
+        setPaymentError("El widget de pago no pudo cargarse. Por favor, refresca la página e inténtalo de nuevo.");
+        setProcessingPlan(null);
+        return;
+    }
 
     const isSubscription = planType === 'subscription';
     const basePricePerSport = 5000;
     const oneTimePrice = (numberOfSports || 1) * basePricePerSport;
     const amountInCents = isSubscription ? 20000_00 : oneTimePrice * 100;
     const reference = `mai-${planType}-${Date.now()}`;
-    
-    if (typeof WompiCheckout === 'undefined') {
-        setPaymentError("El widget de pago no pudo cargarse. Por favor, refresca la página e inténtalo de nuevo.");
-        setProcessingPlan(null);
-        return;
-    }
+    const currency = 'COP';
 
-    const checkout = new WompiCheckout({
-      currency: 'COP',
+    let integritySignature = '';
+    try {
+      const response = await fetch('/.netlify/functions/generate-wompi-signature', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          reference: reference,
+          amountInCents: amountInCents,
+        }),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Server error');
+      }
+
+      const { signature } = await response.json();
+      integritySignature = signature;
+
+    } catch (error: any) {
+      console.error("Error fetching integrity signature:", error);
+      setPaymentError(`No se pudo obtener la firma de seguridad para el pago: ${error.message}`);
+      setProcessingPlan(null);
+      return;
+    }
+    
+    // Usamos new WidgetCheckout para crear la instancia
+    const checkout = new WidgetCheckout({
+      currency: currency,
       amountInCents: amountInCents,
       reference: reference,
       publicKey: WOMPI_PUBLIC_KEY,
+      redirectUrl: window.location.href,
+      signature: {
+        integrity: integritySignature
+      }
     });
 
     checkout.open(function (result: any) {

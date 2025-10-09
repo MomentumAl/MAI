@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import './index.css';
 import { AppState, UserData, Sport, TrainingPlanData, WorkoutStatus, AppView, ReadjustmentFeedback, Workout, PerceivedEffort, PlanType } from './types';
 import { INITIAL_USER_DATA, FORM_STEPS, SPORT_NAMES } from './constants';
 import { generateTrainingPlan } from './services/geminiService';
