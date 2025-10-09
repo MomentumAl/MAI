@@ -245,7 +245,7 @@ ${goalsText}
     try {
         const response = await ai.models.generateContent({
             model: "gemini-2.5-flash",
-            contents: prompt,
+            contents: [{ parts: [{ text: prompt }] }],
             config: {
                 responseMimeType: "application/json",
                 responseSchema: trainingPlanSchema,
@@ -334,7 +334,7 @@ export const explainWorkout = async (workout: Workout, userData: UserData): Prom
     try {
         const response = await ai.models.generateContent({
             model: "gemini-2.5-flash",
-            contents: prompt,
+            contents: [{ parts: [{ text: prompt }] }],
             config: {
                 temperature: 0.5,
             },
@@ -380,7 +380,7 @@ export const generatePerformanceInsight = async (workouts: Workout[], userData: 
     try {
         const response = await ai.models.generateContent({
             model: "gemini-2.5-flash",
-            contents: prompt,
+            contents: [{ parts: [{ text: prompt }] }],
             config: {
                 temperature: 0.7,
             },
