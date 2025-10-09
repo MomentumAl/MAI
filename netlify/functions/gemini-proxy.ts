@@ -18,9 +18,9 @@ const handler: Handler = async (event: HandlerEvent, context: HandlerContext) =>
   }
 
   try {
-    const { model, ...restOfBody } = JSON.parse(event.body || "{}");
+    const { model, contents, config } = JSON.parse(event.body || "{}");
 
-    if (!model || !restOfBody.contents) {
+    if (!model || !contents) {
         return {
             statusCode: 400,
             body: JSON.stringify({ error: "Missing required parameters: model and contents" }),
@@ -29,12 +29,17 @@ const handler: Handler = async (event: HandlerEvent, context: HandlerContext) =>
 
     const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
 
+    const apiRequestBody = {
+      contents: contents,
+      generationConfig: config
+    };
+
     const googleResponse = await fetch(apiUrl, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify(restOfBody),
+      body: JSON.stringify(apiRequestBody),
     });
 
     if (!googleResponse.ok) {
