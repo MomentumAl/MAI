@@ -538,7 +538,7 @@ const App: React.FC = () => {
     ];
 
     return (
-        <div className="min-h-screen dark:bg-slate-900 text-slate-800 dark:text-slate-200 flex flex-col">
+        <div className="min-h-screen text-slate-800 dark:text-slate-200 flex flex-col">
             {appState !== AppState.WELCOME && <Header />}
             {appState === AppState.RESULT && <BottomNavBar activeView={activeView} setActiveView={setActiveView} />}
             <main className="flex-grow container mx-auto px-4 py-8 sm:py-12 flex items-center justify-center">
