@@ -1,5 +1,6 @@
 {
   "hosting": {
+    "site": "smaiflow",
     "public": "dist",
     "ignore": [
       "firebase.json",

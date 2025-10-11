@@ -18,3 +18,4 @@ jobs:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_STUDIO_3524547693_E030A }}
           channelId: live
           projectId: studio-3524547693-e030a
+          target: smaiflow
